@@ -2,11 +2,13 @@
 
 ## Team
 
-[Team member names]
+- Radi Taluker
+- Wafa Berri
 
-## One-sentence insight
+## Research Question and Insight
+Our Research Question: How did neighborhood income levels influence subway ridership patterns in NYC throughout COVID-19?
 
-[Summarize the main finding in one sentence.]
+During the pandemic, lower-income neighborhoods saw their share of NYC subway ridership increase relative to 2019, a trend that gradually weakened as the city reopened.
 
 ## Links
 
