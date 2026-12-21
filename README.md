@@ -2,7 +2,7 @@
 
 ## Team
 
-- Radi Taluker
+- Radi Talukder
 - Wafa Berri
 
 ## Research Question and Insight
@@ -14,5 +14,5 @@ During the pandemic, lower-income neighborhoods saw their share of NYC subway ri
 
 - [Published Observable notebook](https://observablehq.com/@wberri/nyc-subway-ridership-by-median-household-income)
 - Project video — [Add link]
-- Project report (wont show animation, check report-assets for animation) - [Final data viz report.pdf](https://github.com/user-attachments/files/36636502/Final.data.viz.report.pdf)
+- [Project report with animation](report.md) · [PDF version](https://github.com/user-attachments/files/36636502/Final.data.viz.report.pdf)
 
