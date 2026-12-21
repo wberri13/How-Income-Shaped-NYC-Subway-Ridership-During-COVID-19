@@ -1,0 +1,201 @@
+<!doctype html>
+<notebook theme="air">
+  <title>NYC Subway Ridership by Median Household Income</title>
+  <script id="1" type="text/markdown">
+    # NYC Subway Ridership by Median Household Income
+
+    Our goal is to see how each neighborhood’s share of citywide subway entries changed during the COVID-19 pandemic compared with its 2019 average. Were those changes related to median household income? Follow the orange line to see the overall trend. Hover over a dot to see that neighborhood’s numbers for the week, or select a neighborhood from the dropdown to follow it over time.
+  </script>
+  <script id="12" type="application/vnd.observable.javascript">
+    viewof keyframe = Scrubber(keyframes, {
+      format: ([date]) => formatWeek(date),
+      delay: msPerWeek, loop: false, autoplay: false
+    })
+  </script>
+  <script id="18" type="application/vnd.observable.javascript">
+    viewof highlight = Inputs.select([null, ...neighborhoods], {
+      label: "Follow a neighborhood", format: d => d ?? "(none)"
+    })
+  </script>
+  <script id="20" type="application/vnd.observable.javascript" pinned="">
+    // code inspiration: lecture 17
+    subwayChart = {
+      const svg = d3.create("svg")
+          .attr("viewBox", [0, 0, chartWidth, chartHeight])
+          .style("font", "14px sans-serif");
+
+      const headline = svg.append("text")
+          .attr("x", 0).attr("y", 25)
+          .style("font", "bold 21px sans-serif");
+
+      // x-axis
+      svg.append("g")
+          .attr("transform", `translate(0, ${chartHeight - margin.bottom})`)
+          .call(d3.axisBottom(xIncome).ticks(7).tickFormat(d3.format("$~s")))
+          .call(g => g.append("text")
+              .attr("x", chartWidth - margin.right)
+              .attr("y", 40)
+              .attr("text-anchor", "end")
+              .attr("fill", "currentColor")
+              .text("Median household income (2018 dollars)"));
+
+      // y-axis
+      svg.append("g")
+          .attr("transform", `translate(${margin.left}, 0)`)
+          .call(d3.axisLeft(yChange).ticks(6).tickFormat(d3.format(".0%")))
+          .call(g => g.append("text")
+              .attr("x", -margin.left)
+              .attr("y", margin.top - 14)
+              .attr("fill", "currentColor")
+              .attr("text-anchor", "start")
+              .text("↑ Change in share of subway entries from the 2019 average"));
+
+      svg.selectAll("g").style("font", "14px sans-serif");
+      svg.append("line")
+          .attr("x1", margin.left).attr("x2", chartWidth - margin.right)
+          .attr("y1", yChange(0)).attr("y2", yChange(0))
+          .attr("stroke", "gray").attr("stroke-dasharray", "5,4");
+
+      const trend = svg.append("path").attr("stroke", "#cf5421").attr("stroke-width", 2);
+      const line = d3.line().x(d => xIncome(d[0])).y(d => yChange(d[1]));
+      const bubbles = svg.append("g").attr("fill", "teal").attr("stroke", "white");
+
+      // Our own tooltip: a box + text, drawn last so it sits on top.
+      // pointer-events: none so the tooltip never "steals" the hover from a bubble.
+      const tooltip = svg.append("g")
+          .style("pointer-events", "none")
+          .attr("display", "none");
+
+      const tipBox = tooltip.append("rect")
+          .attr("fill", "white")
+          .attr("stroke", "#999")
+          .attr("rx", 4);
+
+      const tipText = tooltip.append("text");
+
+      function showTip(event, d) {
+        tooltip.attr("display", null);
+
+        // one <tspan> per line of the tooltip
+        tipText.selectAll("tspan")
+          .data([
+            `${d.neighborhood} (${formatWeek(d.week)})`,
+            `Median household income: ${d3.format("$,")(medianHouseholdIncome(d))}`,
+            `2019 average share: ${d3.format(".2%")(baseline.get(d.neighborhood))}`,
+            `Current week share: ${d3.format(".2%")(d.share)}`,
+            `Change from 2019: ${d3.format("+.1%")(change(d))}`
+          ])
+          .join("tspan")
+            .attr("x", 8)
+            .attr("y", (_, i) => 18 + i * 16)
+            .attr("font-weight", (_, i) => i === 0 ? "bold" : null)
+            .text(line => line);
+
+        // size the box to fit the text
+        const box = tipText.node().getBBox();
+        tipBox.attr("width", box.width + 16).attr("height", box.height + 12);
+
+        // place it next to the pointer; flip to the left near the right edge
+        const [px, py] = d3.pointer(event, svg.node());
+        const tx = px + box.width + 40 > chartWidth ? px - box.width - 28 : px + 12;
+        tooltip.attr("transform", `translate(${tx}, ${py + 12})`);
+
+        // outline the hovered bubble
+        d3.select(event.currentTarget).attr("stroke-opacity", 1).attr("stroke-width", 2);
+      }
+
+      function hideTip(event) {
+        tooltip.attr("display", "none");
+        d3.select(event.currentTarget).attr("stroke-opacity", null).attr("stroke-width", null);
+      }
+
+      function update([date, frame], highlight, duration) {
+        headline.text(`NYC subway ridership share by median household income · ${formatWeek(date)}`);
+        const t = svg.transition().duration(duration).ease(d3.easeLinear);
+        trend.transition(t).attr("d", line(bestFit(frame)));
+
+        const dots = bubbles.selectAll("circle")
+          .data(frame, d => d.neighborhood)
+          .join(enter => enter.append("circle")
+              .attr("cx", d => xIncome(medianHouseholdIncome(d)))
+              .attr("cy", d => yChange(change(d)))
+              .attr("r", 6)
+              // event handlers receive (event, d); d is always the circle's *current* datum
+              .on("pointerenter pointermove", showTip)
+              .on("pointerleave", hideTip))
+          .attr("opacity", d => !highlight || d.neighborhood === highlight ? 1 : 0.15);
+
+        dots.transition(t).attr("cy", d => yChange(change(d)));
+      }
+
+      return Object.assign(svg.node(), {update});
+    }
+  </script>
+  <script id="2" type="application/vnd.observable.javascript" pinned="" hidden="">
+    // most code is from lectures 17 and 21
+    weekly = FileAttachment("weekly.csv").csv({typed: true})
+  </script>
+  <script id="3" type="application/vnd.observable.javascript" pinned="" hidden="">
+    keyframes = d3.groups(weekly, d => +d.week)
+      .sort(([a], [b]) => a - b)
+      .map(([date, rows]) => [new Date(date), rows])
+      .filter(([date]) => date.getUTCFullYear() >= 2020)
+  </script>
+  <script id="4" type="application/vnd.observable.javascript" pinned="" hidden="">
+    neighborhoods = Array.from(new Set(weekly.map(d => d.neighborhood))).sort(d3.ascending)
+  </script>
+  <script id="5" type="application/vnd.observable.javascript" pinned="" hidden="">
+    baseline = {
+      // here, calculate the average of each neighborhood's weekly shares over the 52 weeks in 2019 (baseline)
+      const before = weekly.filter(d => d.week.getUTCFullYear() === 2019);
+      return d3.rollup(before, rows => d3.mean(rows, d => d.share), d => d.neighborhood);
+    }
+  </script>
+  <script id="6" type="application/vnd.observable.javascript" pinned="" hidden="">
+    formatWeek = d3.utcFormat("%b %-d, %Y")
+  </script>
+  <script id="7" type="application/vnd.observable.javascript" pinned="" hidden="">
+    msPerWeek = 320
+  </script>
+  <script id="8" type="application/vnd.observable.javascript" pinned="" hidden="">
+    import {Scrubber} from "@mbostock/scrubber"
+  </script>
+  <script id="9" type="application/vnd.observable.javascript" pinned="" hidden="">
+    chartWidth = 900
+  </script>
+  <script id="10" type="application/vnd.observable.javascript" pinned="" hidden="">
+    chartHeight = 470
+  </script>
+  <script id="11" type="application/vnd.observable.javascript" pinned="" hidden="">
+    margin = ({top: 74, right: 30, bottom: 55, left: 65})
+  </script>
+  <script id="13" type="application/vnd.observable.javascript" pinned="" hidden="">
+    xIncome = d3.scaleLinear([15000, 155000], [margin.left, chartWidth - margin.right])
+  </script>
+  <script id="14" type="application/vnd.observable.javascript" pinned="" hidden="">
+    function change(d) {
+      return d.share / baseline.get(d.neighborhood) - 1;
+    }
+  </script>
+  <script id="15" type="application/vnd.observable.javascript" pinned="" hidden="">
+    function medianHouseholdIncome(row) {
+      return row["Median household income (2018$)"]
+    }
+  </script>
+  <script id="16" type="application/vnd.observable.javascript" pinned="" hidden="">
+    function bestFit(rows) {
+      // give every neighborhood equal weight in the weekly line of best fit
+      const mx = d3.mean(rows, medianHouseholdIncome)
+      const my = d3.mean(rows, change)
+      const slope = d3.sum(rows, d => (medianHouseholdIncome(d) - mx) * (change(d) - my)) /
+                    d3.sum(rows, d => (medianHouseholdIncome(d) - mx) ** 2)
+      return d3.extent(rows, medianHouseholdIncome).map(x => [x, my + slope * (x - mx)])
+    }
+  </script>
+  <script id="17" type="application/vnd.observable.javascript" pinned="" hidden="">
+    yChange = d3.scaleLinear([-1, 1.6], [chartHeight - margin.bottom, margin.top])
+  </script>
+  <script id="19" type="application/vnd.observable.javascript" pinned="" hidden="">
+    subwayChart.update(keyframe, highlight, msPerWeek)
+  </script>
+</notebook>
