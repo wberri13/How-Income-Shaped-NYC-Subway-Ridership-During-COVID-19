@@ -1,4 +1,4 @@
-# [Project title]
+# How Income Shaped NYC Subway Ridership During COVID-19
 
 ## Team
 
