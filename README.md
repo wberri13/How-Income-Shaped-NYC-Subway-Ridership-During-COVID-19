@@ -14,3 +14,5 @@ During the pandemic, lower-income neighborhoods saw their share of NYC subway ri
 
 - [Published Observable notebook](https://observablehq.com/@wberri/nyc-subway-ridership-by-median-household-income)
 - Project video — [Add link]
+- Project report - [Final data viz report.pdf](https://github.com/user-attachments/files/36636502/Final.data.viz.report.pdf)
+
